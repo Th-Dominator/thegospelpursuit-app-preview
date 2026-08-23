@@ -585,6 +585,10 @@
   }
   function genStoreGet(key) { var e = genStoreLoad()[key]; return e ? e.v : undefined; }
   function genStorePut(key, value) { genStoreLoad()[key] = { v: value, t: Date.now() }; genStoreSave(); }
+  function genStoreDelete(key) {
+    var s = genStoreLoad();
+    if (Object.prototype.hasOwnProperty.call(s, key)) { delete s[key]; genStoreSave(); }
+  }
   // don't cache an empty 200 (means "endpoint not wired yet") — it would stick
   function isStorable(data) {
     if (data == null) return false;
@@ -613,6 +617,16 @@
     });
     genCache[key] = p;
     return p;
+  }
+
+  /* Forget a cached answer so the next open refetches it. Used when a stored
+     reply can't be rendered — e.g. a poisoned entry left by an earlier empty or
+     malformed response — so the panel self-heals instead of showing "not
+     connected yet" forever from a bad localStorage copy. */
+  function dropCached(path, body) {
+    var key = genKey(path, body);
+    delete genCache[key];
+    genStoreDelete(key);
   }
 
   /* ---------- admin content (global, key-gated) ----------
@@ -3103,7 +3117,11 @@
       .then(function (data) {
         var node = build(data);
         container.textContent = '';
-        container.appendChild(node || txt('p', 'verse-panel-note', t('bible.sectionUnavailable')));
+        if (node) { container.appendChild(node); }
+        else {
+          dropCached(path, body);   // don't let an unrenderable reply stick
+          container.appendChild(txt('p', 'verse-panel-note', t('bible.sectionUnavailable')));
+        }
       })
       .catch(function (err) {
         container.textContent = '';
@@ -3958,16 +3976,20 @@
     focusKeys.context = key;
     body.textContent = '';
     body.appendChild(txt('p', 'verse-panel-note', t('bible.contextBusy')));
-    requestCached('verse-context', {
+    var reqBody = {
       book: bibleState.book.name, chapter: bibleState.chapter,
       verse: bibleState.verse, version: currentVersion()
-    })
+    };
+    requestCached('verse-context', reqBody)
       .then(function (data) {
         if (focusKeys.context !== key) return;
         var node = renderVerseContext(data);
         body.textContent = '';
         if (node) { body.appendChild(node); appendProvenance(body, false); }
-        else body.appendChild(txt('p', 'verse-panel-note', t('bible.sectionUnavailable')));
+        else {
+          dropCached('verse-context', reqBody);   // self-heal a poisoned cache entry
+          body.appendChild(txt('p', 'verse-panel-note', t('bible.sectionUnavailable')));
+        }
       })
       .catch(function (err) {
         if (focusKeys.context !== key) return;
