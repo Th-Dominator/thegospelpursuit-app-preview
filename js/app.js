@@ -1919,43 +1919,64 @@
     panel.appendChild(note);
   }
 
-  /* --- verse context: a ten-part study built from the backend ---
-     The ten sections cover immediate / historical / literary context, the
-     original language, cross references, the connection to Christ, theology,
-     interpretive views, common misinterpretations, and application. Older
-     replies that were a single `context` blob still render as plain prose. */
+  /* --- verse context: a focused study built from the backend ---
+     The backend still returns up to ten fields, but the reader only needs a few
+     clear parts, so we surface a simplified, merged set: Meaning (immediate +
+     literary), Background (historical + language), Theological significance,
+     Christ & the gospel, Cross references, and Application. A prose section's
+     `keys` lists the backend fields it draws from (each rendered as its own
+     paragraph); crossRefs and christ keep their structured builders. The denser
+     "interpretive views" and "common misinterpretations" fields are no longer
+     shown here. Older replies that were a single `context` blob still render as
+     plain prose. */
   var CONTEXT_SECTIONS = [
-    { key: 'immediate', label: 'ctx.immediate' },
-    { key: 'historical', label: 'ctx.historical' },
-    { key: 'literary', label: 'ctx.literary' },
-    { key: 'language', label: 'ctx.language' },
-    { key: 'crossRefs', label: 'ctx.crossRefs' },
-    { key: 'christ', label: 'ctx.christ' },
-    { key: 'theology', label: 'ctx.theology' },
-    { key: 'views', label: 'ctx.views' },
-    { key: 'misreadings', label: 'ctx.misreadings' },
-    { key: 'application', label: 'ctx.application' }
+    { key: 'meaning',     label: 'ctx.meaning',     keys: ['immediate', 'literary'] },
+    { key: 'background',  label: 'ctx.background',   keys: ['historical', 'language'] },
+    { key: 'theology',    label: 'ctx.theology',    keys: ['theology'] },
+    { key: 'christ',      label: 'ctx.christ',       christ: true },
+    { key: 'crossRefs',   label: 'ctx.crossRefs',    crossRefs: true },
+    { key: 'application', label: 'ctx.application',  keys: ['application'] }
   ];
+
+  // does the backend reply hold anything for this (possibly merged) section?
+  function sectionHasContent(data, d) {
+    if (d.crossRefs) return Array.isArray(data.crossRefs) && data.crossRefs.length;
+    if (d.christ) {
+      var c = data.christ;
+      return c && (typeof c === 'string' ? !!c.trim() : typeof c === 'object');
+    }
+    return (d.keys || []).some(function (k) {
+      return typeof data[k] === 'string' && data[k].trim();
+    });
+  }
+
+  // build one section's body: structured for crossRefs/christ, else the merged
+  // prose of its `keys`, each non-empty field as its own paragraph
+  function buildSectionContent(data, d) {
+    if (d.crossRefs) return buildCrossRefs(data.crossRefs);
+    if (d.christ) return buildChristSection(data.christ);
+    var parts = [];
+    (d.keys || []).forEach(function (k) {
+      var text = cleanAIText((typeof data[k] === 'string' ? data[k] : '').trim());
+      if (text) parts.push(txt('p', 'ctx-text', text));
+    });
+    if (!parts.length) return null;
+    if (parts.length === 1) return parts[0];
+    var prose = el('div', 'ctx-prose');
+    parts.forEach(function (p) { prose.appendChild(p); });
+    return prose;
+  }
 
   function renderVerseContext(data) {
     if (!data) return null;
     var legacy = ((data.context || data.text) || '').trim();
-    var hasRich = CONTEXT_SECTIONS.some(function (d) {
-      var v = data[d.key];
-      if (d.key === 'crossRefs') return Array.isArray(v) && v.length;
-      if (d.key === 'christ') return v && (typeof v === 'string' ? v.trim() : typeof v === 'object');
-      return typeof v === 'string' && v.trim();
-    });
+    var hasRich = CONTEXT_SECTIONS.some(function (d) { return sectionHasContent(data, d); });
     if (!hasRich) return legacy ? txt('p', 'verse-prose', legacy) : null;
 
     var wrap = el('div', 'verse-context');
     var openFirst = true;
     CONTEXT_SECTIONS.forEach(function (d) {
-      var content = d.key === 'crossRefs'
-        ? buildCrossRefs(data.crossRefs)
-        : d.key === 'christ'
-          ? buildChristSection(data.christ)
-          : buildProseSection(data[d.key]);
+      var content = buildSectionContent(data, d);
       if (!content) return;
 
       var det = el('details', 'ctx-section');
@@ -2910,10 +2931,70 @@
     return p;
   }
 
-  // --- context & resources: generated per verse by the backend ---
+  /* ---------- curated verse context (verified) ----------
+     Editor-verified "Context & meaning" text for specific verses, keyed by
+     "Book chapter:verse" and using the CONTEXT_SECTIONS keys. When present (and
+     the interface is in English), these fields are merged *over* the backend's
+     generated study so the trusted wording always wins; the backend still
+     supplies any section the curated entry leaves out. English-only, so
+     localized interfaces keep the backend's translated text. */
+  var CURATED_VERSE_CONTEXT = {
+    'Genesis 1:1': {
+      immediate: 'This opening line tells the reader that God, the creator of the universe, stands outside of time and space. It leaves three roads open at once: (1) that there is a God who created the universe, (2) that there is no God and the world simply came into existence one day, or (3) that there are many gods. Genesis 1:1 answers by holding three things to be true — there is a God, the universe was created, and there was a beginning.',
+      historical: 'By the early 1920s many people believed the universe was eternal. Scientists such as Albert Einstein and Edwin Hubble showed instead that the universe had a beginning. Herbert Spencer — a non-Christian philosopher and psychologist, remembered for coining the phrase “survival of the fittest” — set out the categories of the knowable, dividing reality into the unknowable and the knowable. The five knowables are time, force, motion/action, space, and matter. Remarkably, all five are named in the Bible’s first verse: “In the beginning” = time, “God” = force, “created” = motion/action, “the heavens” = space, and “the earth” = matter.',
+      language: 'The verse is Hebrew: Bereshit (in beginning) bara (created, or created out of nothing) Elohim (God, in a plural form) et ha-shamayim (the heavens) et ha-aretz (the earth). “Et” is a direct object marker with no direct English translation — a grammatical signpost that functions a little like the word “the.” The verse can also be rendered, “When God created the universe.”',
+      crossRefs: [
+        { reference: 'John 1:1-2', note: '' },
+        { reference: 'Job 38:4', note: '' },
+        { reference: 'Psalms 90:2', note: '' },
+        { reference: 'Isaiah 42:5', note: '' },
+        { reference: 'Isaiah 44:24', note: '' },
+        { reference: 'Isaiah 45:12', note: '' },
+        { reference: 'Isaiah 45:18', note: '' },
+        { reference: 'Acts 17:24', note: '' },
+        { reference: 'Hebrews 11:3', note: '' },
+        { reference: 'Revelation 4:11', note: '' }
+      ],
+      christ: 'The word for God used here, Elohim, is plural. This can point to the triune nature of God — the Holy Trinity, which includes Jesus.',
+      theology: 'The Bible’s first verse quietly rebukes several worldviews. Against pantheism (the belief that the universe is God and God is the universe), it says God created the universe and is separate from — and transcends — it. Against polytheism, it says there is one God, not many — though He is triune in nature. Against atheism, it says God exists and He created the universe.'
+    },
+    'Genesis 1:2': {
+      immediate: 'The key words “formless and empty” preview what God is about to do in the verses that follow. The world is formless, so God spends the first half of creation forming it — light, sky, sea, dry land, and plants across days 1–3. Then He fills the empty world — the sun, moon, and stars, then birds, fish, animals, and humans across days 4–6. In the Hebrew, “formless and empty” describes a world that was uninhabitable, a wasteland.',
+      historical: 'Some scholars propose a gap of time between verse 1 and verse 2, reading the “formless and empty” state as a later ruin rather than an original condition. The Hebrew syntax, however, cannot confirm such a gap.',
+      language: 'The verse is Hebrew: ve-ha-arets hayetah tohu va-vohu (“Now the earth was formless and empty”), ve-choshekh al-paney tehom (“darkness was over the surface of the deep”), ve-ruach Elohim merachefet (“and the Spirit of God was hovering”), al-paney ha-mayim (“over the waters”). In the phrase “was formless and empty,” the word translated “was” is hayah, which can carry the sense of “became” — suggesting to some that the earth was not originally created formless and void but became that way.',
+      crossRefs: [
+        { reference: 'Jeremiah 4:23', note: '' },
+        { reference: 'Psalms 104:30', note: '' }
+      ]
+    }
+  };
+
+  // the curated entry for the verse in view, English interface only
+  function curatedVerseFor(verse) {
+    if (currentLang !== DEFAULT_LANG || !bibleState.book || !verse) return null;
+    var key = bibleState.book.name + ' ' + bibleState.chapter + ':' + verse.number;
+    return CURATED_VERSE_CONTEXT[key] || null;
+  }
+
+  // merge a curated verse entry over the backend context (curated keys win)
+  function withCuratedVerse(data, curated) {
+    if (!curated) return data;
+    var out = {};
+    if (data && typeof data === 'object') {
+      Object.keys(data).forEach(function (k) { out[k] = data[k]; });
+    }
+    Object.keys(curated).forEach(function (k) { out[k] = curated[k]; });
+    return out;
+  }
+
+  // --- context & resources: generated per verse by the backend, with an
+  // editor-verified entry merged over it (and marked "reviewed") where one exists
   function fillContextPanel(panel, verse) {
+    var curated = curatedVerseFor(verse);
     fetchInto(panel, 'verse-context', verse, {}, function (data) {
-      return renderVerseContext(data);
+      var node = renderVerseContext(withCuratedVerse(data, curated));
+      if (node && curated) appendProvenance(node, true);
+      return node;
     });
   }
 

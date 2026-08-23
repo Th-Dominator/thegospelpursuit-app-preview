@@ -523,7 +523,10 @@ var TRANSLATIONS = {
     'soon.subNamed': '{name} is on the way. We’re getting it ready for a future update — thanks for your patience.',
     'soon.back': 'Back to Today',
 
-    /* ---- verse context: the ten sections of the study ---- */
+    /* ---- verse context: the merged sections of the study ---- */
+    'ctx.meaning': 'Meaning',
+    'ctx.background': 'Background',
+    /* older per-field labels, kept for legacy replies and other locales */
     'ctx.immediate': 'Immediate context',
     'ctx.historical': 'Historical context',
     'ctx.literary': 'Literary context',
