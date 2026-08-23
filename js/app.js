@@ -1922,16 +1922,17 @@
   /* --- verse context: a focused study built from the backend ---
      The backend still returns up to ten fields, but the reader only needs a few
      clear parts, so we surface a simplified, merged set: Meaning (immediate +
-     literary), Background (historical + language), Theological significance,
-     Christ & the gospel, Cross references, and Application. A prose section's
-     `keys` lists the backend fields it draws from (each rendered as its own
-     paragraph); crossRefs and christ keep their structured builders. The denser
-     "interpretive views" and "common misinterpretations" fields are no longer
-     shown here. Older replies that were a single `context` blob still render as
-     plain prose. */
+     literary), Background (historical), Original language, Theological
+     significance, Christ & the gospel, Cross references, and Application. A prose
+     section's `keys` lists the backend fields it draws from (each rendered as its
+     own paragraph); crossRefs and christ keep their structured builders. The
+     denser "interpretive views" and "common misinterpretations" fields are no
+     longer shown here. Older replies that were a single `context` blob still
+     render as plain prose. */
   var CONTEXT_SECTIONS = [
     { key: 'meaning',     label: 'ctx.meaning',     keys: ['immediate', 'literary'] },
-    { key: 'background',  label: 'ctx.background',   keys: ['historical', 'language'] },
+    { key: 'background',  label: 'ctx.background',   keys: ['historical'] },
+    { key: 'language',    label: 'ctx.language',     keys: ['language'] },
     { key: 'theology',    label: 'ctx.theology',    keys: ['theology'] },
     { key: 'christ',      label: 'ctx.christ',       christ: true },
     { key: 'crossRefs',   label: 'ctx.crossRefs',    crossRefs: true },
