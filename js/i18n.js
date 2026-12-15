@@ -482,6 +482,7 @@ var TRANSLATIONS = {
 
     'error.server': 'Couldn’t reach the server. Check your connection and try again.',
     'error.serverStatus': 'Couldn’t reach the server ({status}). Please try again.',
+    'error.emptyResponse': 'The server sent back an empty reply. Please try again in a moment.',
 
     /* ---- chapter guide (reader) ---- */
     'bible.chapterGuide': 'Chapter guide',

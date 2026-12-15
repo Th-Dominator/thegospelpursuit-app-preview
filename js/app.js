@@ -484,6 +484,17 @@
 
   /* ---------- backend ---------- */
 
+  // Read a response body as JSON without throwing the browser's cryptic
+  // "Unexpected end of JSON input". An n8n workflow that ends without reaching
+  // its "Respond to Webhook" node answers 200 with an empty body; this turns that
+  // (and any non-JSON body) into a readable error instead.
+  function readJson(res) {
+    return res.text().then(function (body) {
+      if (!body || !body.trim()) throw new Error(t('error.emptyResponse'));
+      try { return JSON.parse(body); } catch (e) { throw new Error(t('error.emptyResponse')); }
+    });
+  }
+
   function endpoint(path) {
     return N8N_BASE_URL.replace(/\/+$/, '') + '/' + path;
   }
@@ -514,7 +525,7 @@
     return fetch(url, options).then(
       function (res) {
         if (!res.ok) throw new Error(t('error.serverStatus', { status: res.status }));
-        return res.json();
+        return readJson(res);
       },
       function () {
         throw new Error(t('error.server'));
@@ -3668,7 +3679,7 @@
     if (!bollsCache[url]) {
       bollsCache[url] = fetch(url).then(function (r) {
         if (!r.ok) throw new Error('bolls ' + r.status);
-        return r.json();
+        return readJson(r);
       }).catch(function (e) { delete bollsCache[url]; throw e; });
     }
     return bollsCache[url];
@@ -6659,7 +6670,7 @@
       countEl.hidden = true;
       setStatus(statusEl, t('search.wordBusy'), false);
       fetch('https://bolls.life/v2/find/WEB?search=' + encodeURIComponent(q) + '&limit=200&page=1')
-        .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+        .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return readJson(r); })
         .then(function (j) {
           var arr = (j && j.results) || (Array.isArray(j) ? j : []);
           var canon = arr.filter(function (v) { return v.book >= 1 && v.book <= 66; });
@@ -6959,7 +6970,7 @@
     if (PD_DICT.loaded) return Promise.resolve(PD_DICT);
     if (PD_DICT.loading) return PD_DICT.loading;
     PD_DICT.loading = fetch('data/pd-dictionary.json')
-      .then(function (r) { return r && r.ok ? r.json() : null; })
+      .then(function (r) { return r && r.ok ? readJson(r).catch(function () { return null; }) : null; })
       .then(function (j) {
         var entries = (j && Array.isArray(j.entries)) ? j.entries : [];
         PD_DICT.list = entries;

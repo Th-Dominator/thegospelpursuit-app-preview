@@ -43,7 +43,14 @@
 
   // pull the cloud copy and merge into localStorage (cloud wins for now — see note)
   function pull() {
-    return api('/api/sync').then(function (r) { return r.ok ? r.json() : {}; }).then(function (cloud) {
+    return api('/api/sync').then(function (r) {
+      if (!r.ok) return {};
+      // an empty or non-JSON body means "nothing in the cloud yet", not a crash
+      return r.text().then(function (body) {
+        try { return body && body.trim() ? JSON.parse(body) : {}; } catch (e) { return {}; }
+      });
+    }).then(function (cloud) {
+      cloud = cloud || {};
       var changed = false;
       KEYS.forEach(function (k) {
         var entry = cloud[k];
